@@ -140,8 +140,9 @@ class SyncEngine:
                         title, content_text, content_zh, translation_status,
                         media_urls_json, published_at, fetched_at,
                         is_reply, is_repost, is_quote, is_fallback_coverage,
+                        like_count, repost_count, reply_count,
                         noise_flag, noise_reason, matched_highlights_json
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         ch["id"],
@@ -160,6 +161,9 @@ class SyncEngine:
                         int(item.is_repost),
                         int(item.is_quote),
                         int(item.is_fallback_coverage),
+                        item.like_count,
+                        item.repost_count,
+                        item.reply_count,
                         decision.noise_flag,
                         decision.noise_reason,
                         json.dumps(decision.matched_highlights, ensure_ascii=False),

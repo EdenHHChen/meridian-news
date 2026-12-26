@@ -143,6 +143,9 @@ class PostOut(BaseModel):
     is_repost: bool
     is_quote: bool
     is_fallback_coverage: bool
+    like_count: int | None = None
+    repost_count: int | None = None
+    reply_count: int | None = None
     noise_flag: str
     noise_reason: str
     matched_highlights: list[str] = Field(default_factory=list)

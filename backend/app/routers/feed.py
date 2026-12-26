@@ -68,6 +68,9 @@ def _row_to_post_out(row: Any, categories_map: dict[int, list[str]]) -> PostOut:
         is_repost=bool(row["is_repost"]),
         is_quote=bool(row["is_quote"]),
         is_fallback_coverage=bool(row["is_fallback_coverage"]),
+        like_count=int(row["like_count"]) if row["like_count"] is not None else None,
+        repost_count=int(row["repost_count"]) if row["repost_count"] is not None else None,
+        reply_count=int(row["reply_count"]) if row["reply_count"] is not None else None,
         noise_flag=str(row["noise_flag"] or "none"),
         noise_reason=str(row["noise_reason"] or ""),
         matched_highlights=highlights if isinstance(highlights, list) else [],
@@ -239,6 +242,10 @@ async def get_feed(
                     "content_text": it.content_text,
                     "published_at": it.published_at,
                     "matched_highlights": it.matched_highlights,
+                    "is_fallback_coverage": it.is_fallback_coverage,
+                    "like_count": it.like_count,
+                    "repost_count": it.repost_count,
+                    "reply_count": it.reply_count,
                 }
                 for it in items
             ]
@@ -250,6 +257,8 @@ async def get_feed(
                     it.heat_label = h["heat_label"]
                     it.heat_score = h["heat_score"]
                     it.heat_reason = h["heat_reason"]
+            if sort == "highlights_first":
+                items.sort(key=lambda x: (x.heat_score, x.published_at), reverse=True)
 
         # Global badge counts (non-noise)
         u_cur = await conn.execute(

@@ -69,6 +69,21 @@ def _parse_syndication_html(html_text: str, default_author: str, handle: str) ->
         is_reply = bool(tweet.get("in_reply_to_status_id_str")) or (full_text.startswith("@") and not is_repost)
         is_quote = bool(tweet.get("is_quote_status") or tweet.get("quoted_status"))
 
+        def _safe_int(val: Any) -> int | None:
+            if val is None or isinstance(val, bool):
+                return None
+            try:
+                n = int(val)
+                return n if n >= 0 else None
+            except Exception:
+                return None
+
+        like_count = _safe_int(tweet.get("favorite_count"))
+        repost_count = _safe_int(tweet.get("retweet_count"))
+        reply_count = _safe_int(tweet.get("reply_count"))
+        if reply_count is None:
+            reply_count = _safe_int(tweet.get("conversation_count"))
+
         items.append(
             NormalizedPost(
                 external_id=tweet_id,
@@ -83,6 +98,9 @@ def _parse_syndication_html(html_text: str, default_author: str, handle: str) ->
                 is_repost=is_repost,
                 is_quote=is_quote,
                 is_fallback_coverage=False,
+                like_count=like_count,
+                repost_count=repost_count,
+                reply_count=reply_count,
             )
         )
     return items
@@ -172,10 +190,11 @@ class XAdapter(BaseSourceAdapter):
             try:
                 # Strip parenthetical Chinese notes from channel name for cleaner English search query
                 clean_name = re.sub(r"\s*[（(].*?[)）]\s*", " ", name).strip()
+                x_terms = '("posted on X" OR "on X" OR "X post" OR tweet OR tweeted OR Twitter)'
                 if clean_name and clean_name.lower() != handle.lower():
-                    query = f'("{clean_name}" OR "@{handle}") when:7d'
+                    query = f'("{clean_name}" OR "@{handle}") {x_terms} when:7d'
                 else:
-                    query = f'"{handle}" when:7d'
+                    query = f'"{handle}" {x_terms} when:7d'
                 gnews_url = build_google_news_rss_url(query)
                 items, _ = await fetch_rss_url(
                     gnews_url,
@@ -183,7 +202,7 @@ class XAdapter(BaseSourceAdapter):
                     default_handle=f"@{handle}",
                     timeout=12.0,
                     is_fallback=True,
-                    limit=15,
+                    limit=20,
                 )
                 if items:
                     return FetchResult(

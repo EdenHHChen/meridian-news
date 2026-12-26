@@ -36,6 +36,16 @@ def _tier_info(score: int) -> tuple[int, str]:
     return 1, "一般動態"
 
 
+def _format_compact(n: int) -> str:
+    if n >= 1_000_000:
+        val = n / 1_000_000.0
+        return f"{val:.1f}M" if val < 10 else f"{int(round(val))}M"
+    if n >= 1_000:
+        val = n / 1_000.0
+        return f"{val:.1f}K" if val < 10 else f"{int(round(val))}K"
+    return str(n)
+
+
 def compute_heat_annotations(
     target_posts: list[dict[str, Any]],
     corpus_posts: list[dict[str, Any]] | None = None,
@@ -43,10 +53,11 @@ def compute_heat_annotations(
     """Compute honest, 100% free 4-tier public attention proxy scores.
 
     Signals used (no fake pageview numbers):
-      1. Cross-channel distinct media coverage of the same topic tokens (0-50 pts)
-      2. VIP / major breaking source authority (6-20 pts)
-      3. Matched user highlight keywords (0-15 pts)
-      4. Recency decay (0-15 pts)
+      1. Cross-channel distinct media coverage of the same topic tokens (0-48 pts)
+      2. Direct X engagement when available from syndication (likes/reposts/replies, 0-28 pts)
+      3. VIP / major breaking source authority (4-20 pts)
+      4. Matched user highlight keywords (0-14 pts)
+      5. Recency decay (0-18 pts)
     """
     corpus = corpus_posts if corpus_posts is not None else target_posts
     total_corpus = max(1, len(corpus))
@@ -104,6 +115,36 @@ def compute_heat_annotations(
         else:
             auth_pts = 4
 
+        # 2b. Direct X engagement bonus (when available from free syndication)
+        eng_pts = 0
+        like_cnt = p.get("like_count")
+        repost_cnt = p.get("repost_count")
+        reply_cnt = p.get("reply_count")
+        if like_cnt is not None or repost_cnt is not None or reply_cnt is not None:
+            l_val = int(like_cnt or 0)
+            r_val = int(repost_cnt or 0)
+            rp_val = int(reply_cnt or 0)
+            weighted_eng = l_val + 3 * r_val + 2 * rp_val
+            if weighted_eng >= 100_000:
+                eng_pts = 28
+            elif weighted_eng >= 30_000:
+                eng_pts = 22
+            elif weighted_eng >= 10_000:
+                eng_pts = 16
+            elif weighted_eng >= 2_000:
+                eng_pts = 10
+            elif weighted_eng >= 500:
+                eng_pts = 5
+            parts = []
+            if like_cnt is not None:
+                parts.append(f"讚 {_format_compact(l_val)}")
+            if repost_cnt is not None:
+                parts.append(f"轉推 {_format_compact(r_val)}")
+            if parts:
+                reasons.append(" · ".join(parts))
+        elif p.get("is_fallback_coverage"):
+            reasons.append("媒體報導 X 發文")
+
         # 3. Highlight keyword matches
         hl = p.get("matched_highlights") or []
         if hl:
@@ -134,7 +175,7 @@ def compute_heat_annotations(
             except Exception:
                 pass
 
-        score = max(0, min(100, cov_pts + auth_pts + hl_pts + rec_pts))
+        score = max(0, min(100, cov_pts + eng_pts + auth_pts + hl_pts + rec_pts))
         raw_items.append((pid, score, " · ".join(reasons) if reasons else "單一來源一般動態"))
 
     # Use quantile thresholds when we have enough posts so all 4 tiers stay crisp and meaningful

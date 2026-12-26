@@ -396,6 +396,9 @@ CREATE TABLE IF NOT EXISTS posts (
     is_repost INTEGER NOT NULL DEFAULT 0,
     is_quote INTEGER NOT NULL DEFAULT 0,
     is_fallback_coverage INTEGER NOT NULL DEFAULT 0,
+    like_count INTEGER NULL,
+    repost_count INTEGER NULL,
+    reply_count INTEGER NULL,
     noise_flag TEXT NOT NULL DEFAULT 'none',
     noise_reason TEXT NOT NULL DEFAULT '',
     matched_highlights_json TEXT NOT NULL DEFAULT '[]',
@@ -504,6 +507,12 @@ async def init_db() -> None:
     conn = await get_db()
     try:
         await conn.executescript(SCHEMA_SQL)
+        # Idempotent migrations for existing databases
+        for col_name in ("like_count", "repost_count", "reply_count"):
+            try:
+                await conn.execute(f"ALTER TABLE posts ADD COLUMN {col_name} INTEGER NULL")
+            except Exception:
+                pass
         # Ensure default categories exist
         for cat in DEFAULT_CATEGORIES:
             await conn.execute(

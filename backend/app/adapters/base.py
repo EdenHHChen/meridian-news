@@ -19,6 +19,9 @@ class NormalizedPost:
     is_repost: bool = False
     is_quote: bool = False
     is_fallback_coverage: bool = False
+    like_count: int | None = None
+    repost_count: int | None = None
+    reply_count: int | None = None
 
 
 @dataclass
