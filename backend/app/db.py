@@ -62,6 +62,7 @@ DEFAULT_SEED_CHANNELS: list[dict[str, Any]] = [
         "platform": "truth_social",
         "handle_or_url": "realDonaldTrump",
         "is_vip": 1,
+        "sync_interval_minutes": 10,
         "categories": ["politics", "economy"],
     },
     {
